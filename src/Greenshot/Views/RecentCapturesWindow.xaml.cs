@@ -38,6 +38,7 @@ using Dapplo.Ini;
 using Greenshot.Base.Core;
 using Greenshot.Base.Core.Enums;
 using Greenshot.Base.Interfaces;
+using Greenshot.Base.Languages;
 using Greenshot.Base.Threading;
 using Greenshot.Base.Wpf;
 using Greenshot.Editor.Drawing;
@@ -79,6 +80,14 @@ namespace Greenshot.Views
         {
             InitializeComponent();
             DataContext = this;
+            Title = GalleryHeading.Text = GalleryText("최근 캡처", "Recent captures");
+            PrefixLabel.Content = GalleryText("장·절 접두어", "File prefix");
+            RefreshButton.Content = GalleryText("새로 고침", "Refresh");
+            FolderButton.Content = GalleryText("저장 폴더 열기", "Open output folder");
+            OpenButton.Content = GalleryText("편집기에서 열기", "Open in editor");
+            CopyButton.Content = GalleryText("복사", "Copy");
+            RevealButton.Content = GalleryText("폴더에서 보기", "Show in folder");
+            DeleteButton.Content = GalleryText("삭제", "Delete");
 
             WpfThemeHelper.ThemeChanged += OnThemeChanged;
             Loaded += OnWindowLoaded;
@@ -86,6 +95,9 @@ namespace Greenshot.Views
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
+
+        private static string GalleryText(string korean, string english) =>
+            Texts.CurrentCulture?.TwoLetterISOLanguageName == "en" ? english : korean;
 
         /// <summary>
         /// The captures of the output folder, the newest first
@@ -170,7 +182,8 @@ namespace Greenshot.Views
             var cancellationToken = cancellation.Token;
 
             RefreshButton.IsEnabled = false;
-            StatusText.Text = "불러오는 중…";
+            PrefixFilter.IsEnabled = false;
+            StatusText.Text = GalleryText("불러오는 중…", "Loading…");
             try
             {
                 string folder = null;
@@ -182,8 +195,7 @@ namespace Greenshot.Views
                 }
                 if (string.IsNullOrEmpty(folder))
                 {
-                    SubtitleText.Text = "저장 폴더를 찾지 못했어요.";
-                    StatusText.Text = "저장 폴더를 찾지 못했어요.";
+                    SubtitleText.Text = StatusText.Text = GalleryText("저장 폴더를 찾지 못했어요.", "The output folder was not found.");
                     return;
                 }
 
@@ -192,7 +204,8 @@ namespace Greenshot.Views
 
                 // PARALLEL: the folder is scanned next to the UI, a folder full of captures would stall the gallery
 #pragma warning disable RS0030 // R10: documented parallel branch
-                var items = await Task.Run(() => FindCaptures(folder, cancellationToken), cancellationToken);
+                var prefix = PrefixFilter.Text.Trim();
+                var items = await Task.Run(() => FindCaptures(folder, prefix, cancellationToken), cancellationToken);
 #pragma warning restore RS0030
                 if (cancellationToken.IsCancellationRequested || !IsLoaded)
                 {
@@ -212,9 +225,12 @@ namespace Greenshot.Views
                 }
 
                 UpdateEmptyState();
+                EmptyText.Text = string.IsNullOrEmpty(prefix)
+                    ? GalleryText("아직 캡처가 없어요.\nPrintScreen으로 캡처하면 여기에 모여요.", "No captures yet.\nPress PrintScreen to take one.")
+                    : GalleryText("이 접두어로 시작하는 캡처가 없어요.", "No captures start with this prefix.");
                 StatusText.Text = items.Count == 0
-                    ? "저장 폴더에 캡처가 없어요."
-                    : $"{items.Count}개 · 두 번 클릭하면 편집기에서 열려요.";
+                    ? GalleryText("조건에 맞는 캡처가 없어요.", "No matching captures.")
+                    : GalleryText($"{items.Count}개 · 두 번 클릭하면 편집기에서 열려요.", $"{items.Count} captures · Double-click to open in the editor.");
 
                 // PARALLEL: the thumbnails are decoded next to the UI, a page full of captures would stall the gallery
 #pragma warning disable RS0030 // R10: documented parallel branch
@@ -237,7 +253,7 @@ namespace Greenshot.Views
             catch (Exception ex)
             {
                 Log.Warn("Could not list the recent captures", ex);
-                StatusText.Text = "최근 캡처를 불러오지 못했어요.";
+                StatusText.Text = GalleryText("최근 캡처를 불러오지 못했어요.", "Could not load recent captures.");
             }
             finally
             {
@@ -245,6 +261,7 @@ namespace Greenshot.Views
                 {
                     _isLoading = false;
                     RefreshButton.IsEnabled = true;
+                    PrefixFilter.IsEnabled = true;
                     UpdateButtons();
                 }
             }
@@ -253,13 +270,23 @@ namespace Greenshot.Views
         /// <summary>
         /// The image files of the folder, the newest first
         /// </summary>
-        private static List<RecentCaptureItem> FindCaptures(string folder, CancellationToken cancellationToken)
+        private void OnPrefixFilterKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                ReloadAsync().FireAndLog("Filter recent captures", Log);
+            }
+        }
+
+        private static List<RecentCaptureItem> FindCaptures(string folder, string prefix, CancellationToken cancellationToken)
         {
             var captures = new List<RecentCaptureItem>();
             try
             {
                 foreach (var file in new DirectoryInfo(folder).EnumerateFiles()
-                             .Where(file => ImageExtensions.Contains(file.Extension))
+                             .Where(file => ImageExtensions.Contains(file.Extension) &&
+                                 file.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                              .OrderByDescending(file => file.LastWriteTimeUtc)
                              .Take(MaximumCaptures))
                 {
@@ -348,7 +375,7 @@ namespace Greenshot.Views
             catch (Exception ex)
             {
                 Log.Warn("Could not open the folder " + _folder, ex);
-                StatusText.Text = "저장 폴더를 열지 못했어요.";
+                StatusText.Text = GalleryText("저장 폴더를 열지 못했어요.", "Could not open the output folder.");
             }
         }
 
@@ -444,7 +471,7 @@ namespace Greenshot.Views
             catch (Exception ex)
             {
                 Log.Warn("Could not show the capture in the Explorer: " + item.FilePath, ex);
-                StatusText.Text = "탐색기에서 파일을 보여주지 못했어요.";
+                StatusText.Text = GalleryText("탐색기에서 파일을 보여주지 못했어요.", "Could not show the file in Explorer.");
             }
         }
 
@@ -469,7 +496,7 @@ namespace Greenshot.Views
                 image = ImageIO.LoadImage(item.FilePath);
                 if (image == null)
                 {
-                    ThemedMessageBox.Show(this, "이 파일은 이미지로 열 수 없어요.", "최근 캡처", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    ThemedMessageBox.Show(this, GalleryText("이 파일은 이미지로 열 수 없어요.", "This file could not be opened as an image."), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -481,7 +508,7 @@ namespace Greenshot.Views
             {
                 image?.Dispose();
                 Log.Warn("Could not open the capture in the editor: " + item.FilePath, ex);
-                ThemedMessageBox.Show(this, "이미지를 편집기에서 열지 못했어요.", "최근 캡처", MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, GalleryText("이미지를 편집기에서 열지 못했어요.", "Could not open the image in the editor."), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -500,17 +527,17 @@ namespace Greenshot.Views
                 using var image = ImageIO.LoadImage(item.FilePath);
                 if (image == null)
                 {
-                    ThemedMessageBox.Show(this, "이 파일은 이미지로 열 수 없어요.", "최근 캡처", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    ThemedMessageBox.Show(this, GalleryText("이 파일은 이미지로 열 수 없어요.", "This file could not be opened as an image."), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
                 await ClipboardService.Current.SetImageAsync(image, new[] { ClipboardFormat.PNG, ClipboardFormat.DIB });
-                StatusText.Text = $"'{item.FileName}'을(를) 클립보드에 복사했어요.";
+                StatusText.Text = GalleryText($"'{item.FileName}'을(를) 클립보드에 복사했어요.", $"Copied '{item.FileName}' to the clipboard.");
             }
             catch (Exception ex)
             {
                 Log.Warn("Could not copy the capture to the clipboard: " + item.FilePath, ex);
-                StatusText.Text = "클립보드에 복사하지 못했어요.";
+                StatusText.Text = GalleryText("클립보드에 복사하지 못했어요.", "Could not copy to the clipboard.");
             }
         }
 
@@ -524,7 +551,8 @@ namespace Greenshot.Views
                 return;
             }
 
-            var answer = ThemedMessageBox.Show(this, $"'{item.FileName}'을(를) 휴지통으로 보낼까요?", "최근 캡처", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            var answer = ThemedMessageBox.Show(this, GalleryText($"'{item.FileName}'을(를) 휴지통으로 보낼까요?",
+                $"Move '{item.FileName}' to the Recycle Bin?"), Title, MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes)
             {
                 return;
@@ -539,12 +567,12 @@ namespace Greenshot.Views
                 _captures.Remove(item);
                 UpdateEmptyState();
                 UpdateButtons();
-                StatusText.Text = $"'{item.FileName}'을(를) 휴지통으로 보냈어요.";
+                StatusText.Text = GalleryText($"'{item.FileName}'을(를) 휴지통으로 보냈어요.", $"Moved '{item.FileName}' to the Recycle Bin.");
             }
             catch (Exception ex)
             {
                 Log.Warn("Could not delete the capture: " + item.FilePath, ex);
-                StatusText.Text = "캡처를 삭제하지 못했어요.";
+                StatusText.Text = GalleryText("캡처를 삭제하지 못했어요.", "Could not delete the capture.");
             }
         }
 

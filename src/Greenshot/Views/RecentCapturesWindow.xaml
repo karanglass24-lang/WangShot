@@ -42,7 +42,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="최근 캡처" FontSize="{wpf:FontSize 18}" FontWeight="SemiBold" Foreground="{Binding TextPrimaryBrush}"/>
+                     <TextBlock x:Name="GalleryHeading" Text="최근 캡처" FontSize="{wpf:FontSize 18}" FontWeight="SemiBold" Foreground="{Binding TextPrimaryBrush}"/>
                     <TextBlock x:Name="SubtitleText"
                                Margin="0,3,0,0"
                                Foreground="{Binding TextSecondaryBrush}"
@@ -50,6 +50,8 @@
                                ToolTip="{Binding Text}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Label x:Name="PrefixLabel" Content="장·절 접두어" Target="{Binding ElementName=PrefixFilter}" Foreground="{Binding TextPrimaryBrush}"/>
+                    <TextBox x:Name="PrefixFilter" Width="110" VerticalContentAlignment="Center" Margin="0,0,8,0" KeyDown="OnPrefixFilterKeyDown"/>
                     <Button x:Name="RefreshButton" Content="새로 고침" Click="OnRefreshClick" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0"/>
                     <Button x:Name="FolderButton" Content="저장 폴더 열기" Click="OnOpenFolderClick" Style="{StaticResource SecondaryButtonStyle}"/>
                 </StackPanel>

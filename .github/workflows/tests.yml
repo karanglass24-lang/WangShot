@@ -46,14 +46,15 @@ jobs:
         run: msbuild src/Greenshot.sln /p:Configuration=Debug /t:Build /restore /v:minimal
 
       - name: Run tests (no rebuild)
-        # 첫 실행에서 데스크톱 의존 테스트의 스킵 여부 확인.
-        run: 'dotnet test src/Greenshot.Tests/Greenshot.Tests.csproj --configuration Debug --no-build --nologo --logger "trx;LogFileName=test-results.trx"'
+        env:
+          GREENSHOT_SKIP_DESKTOP_TESTS: 'true'
+        run: 'dotnet test src/Greenshot.Tests/Greenshot.Tests.csproj --configuration Debug --no-build --nologo --results-directory test-results --logger "trx;LogFileName=test-results.trx"'
 
       - name: Upload test results
         if: always()   # 테스트(또는 앞 단계) 실패해도 결과 보관
         uses: actions/upload-artifact@v4
         with:
           name: test-results-debug
-          path: test-results.trx
+          path: test-results/test-results.trx
           if-no-files-found: warn
           retention-days: 7

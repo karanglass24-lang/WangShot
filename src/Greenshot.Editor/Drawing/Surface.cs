@@ -3162,47 +3162,39 @@ namespace Greenshot.Editor.Drawing
             int relW = _smartMoveOriginalBounds.Width;
             int relH = _smartMoveOriginalBounds.Height;
 
-            // 간단한 패치 기반 인페인팅: 주변 픽셀로 구멍 채우기
-            // 경계에서부터 안쪽으로 채워나가는 간단한 알고리즘
-            for (int iter = 0; iter < 3; iter++)
+            int left = Math.Max(0, relX);
+            int top = Math.Max(0, relY);
+            int right = Math.Min(w, relX + relW);
+            int bottom = Math.Min(h, relY + relH);
+            for (int y = top; y < bottom; y++)
             {
-                for (int y = relY; y < relY + relH; y++)
+                for (int x = left; x < right; x++)
                 {
-                    for (int x = relX; x < relX + relW; x++)
+                    double weight = 0, red = 0, green = 0, blue = 0, alpha = 0;
+                    AddSample(left - 1, y, x - left + 1);
+                    AddSample(right, y, right - x);
+                    AddSample(x, top - 1, y - top + 1);
+                    AddSample(x, bottom, bottom - y);
+                    var color = weight > 0
+                        ? Color.FromArgb((int)Math.Round(alpha / weight), (int)Math.Round(red / weight),
+                            (int)Math.Round(green / weight), (int)Math.Round(blue / weight))
+                        : Color.Transparent;
+                    _smartMoveBackground.SetPixel(x, y, color);
+
+                    void AddSample(int sampleX, int sampleY, int distance)
                     {
-                        if (x < 0 || y < 0 || x >= w || y >= h) continue;
-
-                        // 주변 유효 픽셀 찾기 (상하좌우)
-                        int count = 0;
-                        int r = 0, g = 0, b = 0, a = 0;
-                        int radius = 1 + iter;
-
-                        for (int dy = -radius; dy <= radius; dy++)
+                        if (sampleX < 0 || sampleX >= w || sampleY < 0 || sampleY >= h)
                         {
-                            for (int dx = -radius; dx <= radius; dx++)
-                            {
-                                int nx = x + dx;
-                                int ny = y + dy;
-                                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-                                // 구멍 바깥쪽 픽셀만 사용
-                                if (nx >= relX && nx < relX + relW && ny >= relY && ny < relY + relH) continue;
-
-                                Color c = _smartMoveBackground.GetPixel(nx, ny);
-                                if (c.A > 0)
-                                {
-                                    r += c.R;
-                                    g += c.G;
-                                    b += c.B;
-                                    a += c.A;
-                                    count++;
-                                }
-                            }
+                            return;
                         }
 
-                        if (count > 0)
-                        {
-                            _smartMoveBackground.SetPixel(x, y, Color.FromArgb(a / count, r / count, g / count, b / count));
-                        }
+                        var sample = _smartMoveBackground.GetPixel(sampleX, sampleY);
+                        double influence = 1d / distance;
+                        weight += influence;
+                        red += sample.R * influence;
+                        green += sample.G * influence;
+                        blue += sample.B * influence;
+                        alpha += sample.A * influence;
                     }
                 }
             }

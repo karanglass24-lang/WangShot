@@ -2,7 +2,7 @@
 ;   ISCC.exe installer\wangshot.iss
 ; 먼저 빌드: dotnet build src\Greenshot\Greenshot.csproj -c Release
 #define AppName "왕캡"
-#define AppVersion "1.5.7"
+#define AppVersion "1.6.0"
 #define AppExe "WangShot.exe"
 #define BuildDir "..\src\Greenshot\bin\Release\net480"
 

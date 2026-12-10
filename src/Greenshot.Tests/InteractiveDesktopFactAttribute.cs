@@ -37,11 +37,18 @@ namespace Greenshot.Tests
     {
         public InteractiveDesktopFactAttribute([CallerFilePath] string sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1) : base(sourceFilePath, sourceLineNumber)
         {
-            if (!IsInteractiveSession())
+            if (DesktopTestsDisabled)
+            {
+                Skip = "Desktop tests are disabled for this test run.";
+            }
+            else if (!IsInteractiveSession())
             {
                 Skip = "The Windows session is locked or not active, the clipboard is not usable.";
             }
         }
+
+        private static bool DesktopTestsDisabled =>
+            string.Equals(Environment.GetEnvironmentVariable("GREENSHOT_SKIP_DESKTOP_TESTS"), "true", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// True when the session of this process is active and unlocked, as reported by WTSQuerySessionInformation(WTSSessionInfoEx).
@@ -49,6 +56,11 @@ namespace Greenshot.Tests
         /// </summary>
         public static bool IsInteractiveSession()
         {
+            if (DesktopTestsDisabled)
+            {
+                return false;
+            }
+
             const int WtsSessionInfoEx = 25;
             const int WtsActive = 0;
             const int WtsSessionStateLock = 0;

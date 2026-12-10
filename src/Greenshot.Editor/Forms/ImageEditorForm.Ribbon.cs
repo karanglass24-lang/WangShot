@@ -227,7 +227,10 @@ namespace Greenshot.Editor.Forms
             IconBinder.Bind(obfuscateTool, IconSource.FromResource(typeof(ImageEditorForm), "obfuscateModeButton.Image"));
             AddRibbonGroup(annotation, "가리기",
                 (obfuscateTool, "가리기"),
-                (NewAction("민감정보 자동", "민감정보 자동 가리기: 전화번호·이메일·주민등록번호·카드번호를 글자 인식(OCR)으로 찾아 모자이크로 가려요.\n결과는 아래 상태 표시줄에 나와요. 놓친 곳이 없는지 꼭 확인하세요 (Ctrl+Z로 되돌리기)", "obfuscateModeButton.Image", (s, e) => ObfuscateSensitiveInfo()), null));
+                (NewAction(SensitiveText("민감정보 자동", "Hide sensitive info"), SensitiveText(
+                    "OCR로 배경 이미지의 민감정보 후보를 찾아요. 확인 후 선택한 곳만 가릴 수 있어요.",
+                    "Find sensitive information in the background image with OCR, then choose which areas to hide."),
+                    "obfuscateModeButton.Image", (s, e) => ObfuscateSensitiveInfo()), null));
 
             // 스탬프 그룹 (번호/이모지/화살표 스탬프)
             AddRibbonGroup(annotation, "스탬프",
@@ -731,6 +734,7 @@ namespace Greenshot.Editor.Forms
                 return;
             }
 
+            bool usedBuiltInExport = false;
             try
             {
                 // The PDF plugin writes it with its own settings (page size, margins, scaling), the same as the PDF destination.
@@ -741,6 +745,7 @@ namespace Greenshot.Editor.Forms
                     temp => ImageIO.Save(_surface, temp, true, new Greenshot.Base.Interfaces.Plugin.SurfaceOutputSettings("pdf"), false),
                     temp =>
                     {
+                        usedBuiltInExport = true;
                         using var image = _surface.GetImageForExport();
                         PdfExport.Save(image, temp);
                     },
@@ -754,7 +759,8 @@ namespace Greenshot.Editor.Forms
             }
 
             // 왕캡: no dialog for a success, the status bar says where the file is
-            ShowRibbonStatus("PDF로 저장했어요: " + dialog.FileName);
+            string exportMethod = usedBuiltInExport ? "내장 저장" : "플러그인 설정 적용";
+            ShowRibbonStatus($"PDF로 저장했어요 ({exportMethod}): {dialog.FileName}");
         }
 
         /// <summary>

@@ -388,9 +388,8 @@ namespace Greenshot.Capturing
 
                             if (!restored)
                             {
-                                // Animated pages (caret, a header which appears when scrolling up) never match exactly: go on with the smaller step
-                                // from the view as it is, as before
-                                Log.Warn("Scroll capture: the view could not be matched to the last picture, going on with a smaller step");
+                                Log.Warn("Scroll capture: could not restore the last matched view; returning the stitched portion");
+                                break;
                             }
 
                             delta = Math.Max(20, delta / 2);
